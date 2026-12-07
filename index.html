@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 배달 디지털 트윈</title>
+  <script src="vendor/aframe.min.js"></script>
+  <style>
+    :root{
+      --bg:#050816;--panel:#07111f;--panel2:#0b1628;--line:rgba(148,163,184,.22);
+      --blue:#38bdf8;--green:#22c55e;--yellow:#facc15;--orange:#fb923c;--red:#ef4444;
+      --text:#f8fafc;--muted:#cbd5e1;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:Arial,"Noto Sans KR",sans-serif;overflow:hidden;}
+    body{display:grid;grid-template-rows:58px minmax(0,1fr) 230px;gap:10px;padding:10px;}
+    .topbar{display:flex;align-items:center;gap:18px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(90deg,rgba(2,6,23,.96),rgba(15,23,42,.82));box-shadow:0 12px 36px rgba(0,0,0,.35)}
+    .title{font-size:22px;font-weight:900;letter-spacing:-.4px}.title b{color:#67e8f9}.meta{display:flex;gap:16px;color:#e5e7eb;font-size:14px}.btns{margin-left:auto;display:flex;gap:8px}.btns button{background:#1d4ed8;color:white;border:1px solid rgba(147,197,253,.35);border-radius:10px;padding:9px 14px;font-weight:800;cursor:pointer}.btns button.gray{background:#334155}
+    .main{display:grid;grid-template-columns:300px minmax(580px,1fr) 430px;gap:10px;min-height:0;}
+    .panel{background:linear-gradient(180deg,rgba(8,18,35,.96),rgba(2,6,23,.92));border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 45px rgba(0,0,0,.36);overflow:hidden;min-height:0;}
+    .panel h3{margin:0;padding:11px 14px;text-align:center;font-size:15px;border-bottom:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.42)}
+    .scroll{height:100%;overflow:auto;padding:10px}.panel-body{padding:10px}.card{background:rgba(15,23,42,.52);border:1px solid rgba(148,163,184,.16);border-radius:12px;padding:10px;margin-bottom:10px}.card:last-child{margin-bottom:0}
+    .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{background:rgba(2,8,23,.58);border:1px solid rgba(148,163,184,.16);border-radius:10px;padding:10px;min-height:72px}.metric small{display:block;color:#9fb0c7;font-size:11px}.metric strong{font-size:26px;display:inline-block;margin-top:8px}.metric em{font-style:normal;color:#22c55e;font-size:12px}.metric.danger em{color:#ef4444}.row{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;border-bottom:1px solid rgba(148,163,184,.12);padding:8px 0;font-size:13px}.row:last-child{border-bottom:0}.ico{width:20px;height:20px;border-radius:6px;border:1px solid currentColor;display:grid;place-items:center;font-size:11px}.ok{color:var(--green)}.warn{color:var(--yellow)}.busy{color:var(--orange)}.bad{color:var(--red)}.blue{color:var(--blue)}
+
+    /* 3D 전용 영역: 대시보드가 절대 들어오지 않는 독립 박스 */
+    .scene-panel{display:grid;grid-template-rows:42px minmax(0,1fr) 122px;min-height:0;background:#06101e;border:1px solid rgba(56,189,248,.22);border-radius:14px;overflow:hidden;box-shadow:0 0 34px rgba(56,189,248,.08)}
+    .scene-head{display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(148,163,184,.16);background:rgba(2,6,23,.72);font-weight:900}.scene-head span{color:#93c5fd;font-size:12px;font-weight:700}.scene-wrap{position:relative;min-height:0;background:#07111f}.scene-wrap a-scene{width:100%!important;height:100%!important;position:absolute!important;inset:0!important;}
+    .process-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px;background:rgba(2,6,23,.86);border-top:1px solid rgba(148,163,184,.16);overflow:hidden}.station{border:1px solid rgba(148,163,184,.2);border-radius:10px;background:rgba(15,23,42,.58);padding:9px}.station:nth-child(2){border-color:rgba(239,68,68,.5)}.station:nth-child(3){border-color:rgba(250,204,21,.45)}.station:nth-child(4){border-color:rgba(34,197,94,.45)}.station h4{font-size:13px;margin:0 0 6px}.station p{font-size:12px;margin:3px 0;color:#e2e8f0}.station b{float:right}
+
+    .ai-panel{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0}.ai-title{background:linear-gradient(90deg,rgba(8,47,73,.72),rgba(15,23,42,.4));border-bottom:1px solid rgba(56,189,248,.25);padding:12px 14px;text-align:center;font-size:18px;font-weight:900}.ai-scroll{overflow:auto;padding:10px}.decision{border:1px solid rgba(250,204,21,.42);background:rgba(250,204,21,.08);border-radius:12px;padding:12px;margin-bottom:10px}.decision small{color:#fde68a;font-weight:900}.decision b{display:block;font-size:28px;color:#facc15;margin:5px 0}.decision p{margin:0;color:#e5e7eb;font-size:13px;line-height:1.5}.ai-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.kpi{border:1px solid rgba(56,189,248,.22);background:rgba(56,189,248,.06);border-radius:10px;padding:10px;text-align:center}.kpi small{display:block;color:#cbd5e1;font-size:11px}.kpi b{display:block;margin-top:5px;font-size:19px;color:#93c5fd}.subbox{border:1px solid rgba(148,163,184,.18);background:rgba(2,8,23,.58);border-radius:12px;padding:12px;margin-bottom:10px}.subbox h4{margin:0 0 8px;color:#7dd3fc;font-size:14px}.subbox ul{margin:0;padding-left:18px;color:#e2e8f0;line-height:1.75;font-size:13px}.reason{font-size:13px;color:#e5e7eb;line-height:1.65}.bigrec{font-size:17px;font-weight:900;color:#facc15;margin:8px 0}.qtable{width:100%;border-collapse:collapse;font-size:12px}.qtable th,.qtable td{border:1px solid rgba(148,163,184,.18);padding:8px;text-align:center}.qtable th{background:rgba(15,23,42,.7);color:#cbd5e1}.qtable .sel{background:rgba(250,204,21,.12);color:#facc15;font-weight:900}.focus-grid{display:grid;grid-template-columns:1fr;gap:8px}.focus{border:1px solid rgba(148,163,184,.18);border-radius:10px;background:rgba(15,23,42,.52);padding:10px}.focus small{display:block;color:#94a3b8;font-size:11px}.focus b{display:block;margin:5px 0;color:#f8fafc}.focus span{font-size:12px;color:#cbd5e1;line-height:1.45}
+
+    .bottom{display:grid;grid-template-columns:360px minmax(0,1fr);gap:10px;min-height:0}.delay-table{width:100%;border-collapse:collapse;font-size:12px}.delay-table th,.delay-table td{border:1px solid rgba(148,163,184,.18);padding:8px;text-align:center;line-height:1.35}.delay-table th{background:rgba(15,23,42,.7);color:#cbd5e1}.red{color:#f87171;font-weight:900}.green{color:#4ade80;font-weight:900}.status-red{color:#ff6b6b;font-weight:900}.notice{font-size:12px;color:#cbd5e1;text-align:center;margin-top:6px}
+    .rider-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.rider-card{border:1px solid rgba(148,163,184,.18);border-radius:10px;background:rgba(15,23,42,.54);padding:9px}.rider-card b{display:block}.rider-card small{color:#cbd5e1}
+
+    @media(max-width:1300px){body{overflow:auto;height:auto;min-height:100%}.main{grid-template-columns:280px minmax(560px,1fr);}.ai-panel{grid-column:1 / -1;min-height:420px}.bottom{grid-template-columns:1fr}.scene-panel{min-height:640px}.left-panel{max-height:640px}.process-strip{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:900px){body{padding:8px;grid-template-rows:auto auto auto}.topbar{height:auto;flex-wrap:wrap;padding:12px}.main{grid-template-columns:1fr}.scene-panel{min-height:600px}.bottom{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.process-strip{grid-template-columns:1fr}.btns{margin-left:0}.meta{flex-wrap:wrap}}
+  
+/* ===== 단일 파일 탭 통합: 메타버스 + 실제 지도 시뮬레이터 ===== */
+body.integrated-tabs{
+  display:block !important;
+  overflow:hidden !important;
+  padding:0 !important;
+  height:100vh !important;
+}
+.integrated-shell{
+  height:100vh;
+  display:grid;
+  grid-template-rows:58px minmax(0,1fr);
+  background:#050816;
+  color:#f8fafc;
+  padding:10px;
+  gap:10px;
+}
+.integrated-topbar{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:0 18px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:linear-gradient(90deg,rgba(2,6,23,.96),rgba(15,23,42,.82));
+  box-shadow:0 12px 36px rgba(0,0,0,.35);
+}
+.integrated-title{font-size:20px;font-weight:900;letter-spacing:-.4px;white-space:nowrap}
+.integrated-title b{color:#67e8f9}
+.integrated-tabs-btns{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.integrated-tab-btn{
+  background:#1e293b;color:#cbd5e1;border:1px solid rgba(148,163,184,.24);
+  border-radius:10px;padding:9px 12px;font-weight:900;cursor:pointer
+}
+.integrated-tab-btn.active{background:#1d4ed8;color:#fff;border-color:rgba(147,197,253,.48);box-shadow:0 0 18px rgba(37,99,235,.24)}
+.integrated-tab-btn.sync{background:#065f46;color:#d1fae5;border-color:rgba(52,211,153,.4)}
+.integrated-tab-btn.pause{background:#7f1d1d;color:#fee2e2;border-color:rgba(248,113,113,.4)}
+.integrated-content{min-height:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#07111f}
+.integrated-page{display:none;width:100%;height:100%;min-height:0}
+.integrated-page.active{display:block}
+.integrated-page.metaverse-page{height:100%;overflow:auto !important;background:#050816}
+.integrated-page.metaverse-page .topbar{display:none !important}
+.integrated-page.metaverse-page > .main{height:auto !important;min-height:620px !important;padding:10px 10px 0 10px !important}
+.integrated-page.metaverse-page > .bottom{display:grid !important;grid-template-columns:360px minmax(0,1fr) !important;gap:10px !important;height:auto !important;min-height:230px !important;padding:10px !important;margin-bottom:12px !important}
+.integrated-page.metaverse-page .scene-panel{min-height:620px}
+.integrated-page.metaverse-page .panel-body{overflow:auto}
+.map-iframe{width:100%;height:100%;border:0;display:block;background:#0f1117}
+.scene-status{position:absolute;z-index:31;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:90%;padding:12px 16px;border-radius:8px;background:#0f172a;color:#e2e8f0;text-align:center}
+.sync-status{
+  font-size:12px;color:#bbf7d0;background:rgba(20,83,45,.5);
+  border:1px solid rgba(52,211,153,.3);border-radius:999px;padding:6px 10px;white-space:nowrap
+}
+.guide-page{padding:18px;overflow:auto;background:linear-gradient(180deg,#07111f,#020617)}
+.guide-card{max-width:980px;margin:0 auto;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.72);border-radius:18px;padding:18px;line-height:1.65}
+.guide-card h2{margin:0 0 12px;color:#93c5fd}.guide-card p{color:#e5e7eb}
+.guide-card code{background:rgba(2,6,23,.72);border:1px solid rgba(148,163,184,.22);padding:2px 6px;border-radius:6px}
+@media(max-width:1300px){.integrated-page.metaverse-page > .bottom{grid-template-columns:1fr !important}}
+@media(max-width:1250px){.integrated-shell{grid-template-rows:auto minmax(0,1fr);padding:8px}.integrated-topbar{height:auto;min-height:58px;flex-wrap:wrap;padding:10px}.integrated-tabs-btns{margin-left:0}.integrated-title{font-size:17px}}
+
+
+/* ===== v3 fix: 메타버스 3D 화면 가시성 개선 ===== */
+.integrated-page.metaverse-page{
+  overflow:auto !important;
+  background:#050816 !important;
+}
+.integrated-page.metaverse-page > .main{
+  display:grid !important;
+  grid-template-columns:260px minmax(720px,1fr) 340px !important;
+  gap:10px !important;
+  height:auto !important;
+  min-height:760px !important;
+  padding:10px !important;
+}
+.integrated-page.metaverse-page .scene-panel{
+  min-height:760px !important;
+  display:grid !important;
+  grid-template-rows:42px minmax(0,1fr) 118px !important;
+}
+.integrated-page.metaverse-page .scene-wrap{
+  min-height:590px !important;
+  height:100% !important;
+}
+.integrated-page.metaverse-page .scene-wrap a-scene{
+  min-height:590px !important;
+  height:100% !important;
+}
+.integrated-page.metaverse-page .left-panel{
+  max-height:760px !important;
+}
+.integrated-page.metaverse-page .ai-panel{
+  max-height:760px !important;
+}
+.integrated-page.metaverse-page .process-strip{
+  height:118px !important;
+}
+.integrated-page.metaverse-page > .bottom{
+  display:grid !important;
+  grid-template-columns:320px minmax(0,1fr) !important;
+  min-height:230px !important;
+  padding:0 10px 10px !important;
+}
+.metaverse-view-toolbar{
+  position:absolute;
+  z-index:30;
+  top:52px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:8px;
+  background:rgba(2,6,23,.72);
+  border:1px solid rgba(148,163,184,.22);
+  border-radius:999px;
+  padding:6px;
+  backdrop-filter:blur(10px);
+}
+.metaverse-view-toolbar button{
+  border:1px solid rgba(147,197,253,.28);
+  background:#1e293b;
+  color:#dbeafe;
+  border-radius:999px;
+  padding:7px 11px;
+  font-size:12px;
+  font-weight:900;
+  cursor:pointer;
+}
+.metaverse-view-toolbar button:hover{
+  background:#1d4ed8;
+  color:#fff;
+}
+@media(max-width:1450px){
+  .integrated-page.metaverse-page > .main{
+    grid-template-columns:240px minmax(640px,1fr) 320px !important;
+  }
+}
+@media(max-width:1200px){
+  .integrated-page.metaverse-page > .main{
+    grid-template-columns:1fr !important;
+  }
+  .integrated-page.metaverse-page .scene-panel{
+    min-height:720px !important;
+  }
+  .integrated-page.metaverse-page .scene-wrap,
+  .integrated-page.metaverse-page .scene-wrap a-scene{
+    min-height:560px !important;
+  }
+}
+
+
+.live-briefing{white-space:pre-line;line-height:1.7}
+.active-order{border-top:1px solid rgba(148,163,184,.2);padding:8px 0;display:grid;gap:4px}
+.active-order strong{font-size:13px}.active-order small,.rider-card small{display:block;line-height:1.45}
+.order-stage{color:var(--stage-color);font-weight:800}
+</style>
+</head>
+<body class="integrated-tabs">
+  
+
+<div class="integrated-shell">
+  <div class="integrated-topbar">
+    <div class="integrated-title"><b>AI</b> 배달 디지털 트윈</div>
+    <span id="syncStatus" class="sync-status" role="status">지도 시뮬레이터 준비 중</span>
+    <div class="integrated-tabs-btns">
+      <button id="integratedStart" class="integrated-tab-btn sync" onclick="requestSimulator('start')" disabled>통합 시작</button>
+      <button id="referenceOrder" class="integrated-tab-btn" onclick="requestSimulator('reference-order')" disabled>기준매장 주문 생성</button>
+      <button id="integratedPause" class="integrated-tab-btn pause" onclick="requestSimulator('pause')" disabled>통합 정지</button>
+      <button class="integrated-tab-btn active" data-tab="metaverse" onclick="switchIntegratedTab('metaverse')">메타버스 관제센터</button>
+      <button class="integrated-tab-btn" data-tab="map" onclick="switchIntegratedTab('map')">실제 지도 시뮬레이터</button>
+      <button class="integrated-tab-btn" data-tab="guide" onclick="switchIntegratedTab('guide')">사용 설명</button>
+    </div>
+  </div>
+
+  <div class="integrated-content">
+    <section id="tab-metaverse" class="integrated-page metaverse-page active">
+      <header class="topbar">
+    <div class="title"><b>AI</b> 배달 운영 메타버스 관제센터</div>
+    <div class="meta"><span id="clock">–</span><span id="weather"></span><span id="period"></span></div>
+    <div class="btns"><button onclick="focusMode()">시점 변경</button><button class="gray" onclick="resetView()">전체 화면</button><button class="gray" id="sceneToggle" onclick="requestSimulator('toggle')">시작</button></div>
+  </header>
+
+  <main class="main">
+    <aside class="panel left-panel">
+      <h3>실시간 운영 현황</h3>
+      <div class="scroll">
+        <div class="card">
+          <div class="metrics">
+            <div class="metric"><small>진행 주문</small><strong id="mDemand">–</strong> 건 </div>
+            <div class="metric danger"><small>주방 혼잡도</small><strong id="mLoad">–</strong> % </div>
+            <div class="metric"><small>라이더 가용도</small><strong id="mRider">–</strong><span id="riderTotal"></span> 명 </div>
+            <div class="metric danger"><small>완료 주문 지연율</small><strong id="mDelay">–</strong> % </div>
+          </div>
+        </div>
+        <div class="card"><h3>주문 단계별 현황</h3>
+          <div class="row"><i class="ico blue">①</i><span>주문접수</span><b id="stOrder">–</b></div>
+          <div class="row"><i class="ico warn">②</i><span>조리중</span><b id="stCook">–</b></div>
+          <div class="row"><i class="ico busy">③</i><span>조리완료·픽업대기</span><b id="stWait">–</b></div>
+          <div class="row"><i class="ico blue">④</i><span>배달중</span><b id="stDel">–</b></div>
+          <div class="row"><i class="ico ok">✓</i><span>배달완료</span><b id="stDone">–</b></div>
+        </div>
+        <div class="card"><h3>진행 중인 기준매장 주문</h3><div id="activeOrderList"></div></div>
+        <div class="card"><h3>지연 주문 알림</h3><div id="delayAlerts"></div></div>
+      </div>
+    </aside>
+
+    <section class="scene-panel">
+      <div class="scene-head">3D 메타버스 운영 공간 <span id="sceneOrders">시뮬레이터 연결 중</span></div>
+      <div class="scene-wrap">
+        <p id="sceneStatus" class="scene-status" role="status">3D 화면을 준비하는 중입니다.</p>
+
+<div class="metaverse-view-toolbar">
+  <button onclick="resetView()">전체 보기</button>
+  <button onclick="focusKitchenView()">주방 확대</button>
+  <button onclick="focusRoadView()">라이더/도로</button>
+  <button onclick="focusAIView()">AI 매니저</button>
+</div>
+
+        <a-scene embedded background="color:#07111f" renderer="antialias:false; colorManagement:true" shadow="type:pcfsoft">
+          <a-entity id="cameraRig" position="0 16 22" rotation="-52 0 0"><a-camera wasd-controls-enabled="true" look-controls-enabled="true" fov="56"></a-camera></a-entity>
+          <a-entity light="type:ambient; intensity:.58"></a-entity>
+          <a-entity light="type:directional; intensity:1.1; castShadow:true" position="-5 12 8"></a-entity>
+          <a-entity light="type:point; intensity:1.2; distance:30" position="-9 7 -4" color="#fde68a"></a-entity>
+          <a-entity light="type:point; intensity:1.2; distance:30" position="7 7 -5" color="#93c5fd"></a-entity>
+          <a-plane rotation="-90 0 0" width="44" height="31" color="#07111f" shadow="receive:true"></a-plane>
+          <a-entity id="city"></a-entity>
+
+          <a-box position="-9.8 .05 -5.8" width="13.2" height=".1" depth="8.4" color="#222b38"></a-box>
+          <a-box position="-9.8 1.55 -10" width="13.4" height="3" depth=".18" color="#374151"></a-box>
+          <a-box position="-16.5 1.55 -5.8" width=".18" height="3" depth="8.4" color="#374151"></a-box>
+          <a-box position="-3.1 1.55 -5.8" width=".18" height="3" depth="8.4" color="#374151"></a-box>
+          <a-text value="주방 공정 현황" position="-12.6 3.15 -1.8" color="#ffffff" width="5.5"></a-text>
+          <a-entity id="kitchenStations"></a-entity><a-entity id="orders3d"></a-entity><a-entity id="pickupShelf" position="-9.7 .25 -2.8"></a-entity>
+
+          <a-plane position="-1 0.02 5.7" rotation="-90 0 0" width="29" height="10.2" color="#121826"></a-plane>
+          <a-entity id="roads"></a-entity><a-entity id="trafficObjects"></a-entity><a-entity id="riders"></a-entity><a-entity id="routes"></a-entity>
+
+          <a-box position="7.7 .05 -5.8" width="12.7" height=".1" depth="8.4" color="#111827"></a-box>
+          <a-box position="7.7 1.6 -10" width="12.9" height="3.1" depth=".18" color="#1f2937"></a-box>
+          <a-box position="1.25 1.6 -5.8" width=".18" height="3.1" depth="8.4" color="#1f2937"></a-box>
+          <a-box position="14.15 1.6 -5.8" width=".18" height="3.1" depth="8.4" color="#1f2937"></a-box>
+          <a-text value="AI 운영 매니저" position="5.2 3.25 -1.8" color="#ffffff" width="5"></a-text>
+          <a-box position="6.2 2.05 -9.8" width="8.3" height="2.7" depth=".12" color="#020617"></a-box>
+          <a-text id="board3d" value="" position="2.5 2.82 -9.93" color="#dbeafe" width="7.7"></a-text>
+          <a-entity id="manager" position="7.1 .85 -3.55"><a-cylinder radius=".28" height="1.15" color="#e5e7eb"></a-cylinder><a-sphere position="0 .76 0" radius=".28" color="#f9d6b4"></a-sphere><a-box position="0 .2 -.22" width=".7" height=".08" depth=".08" color="#1e3a8a"></a-box><a-text value="AI 매니저" position="-.75 1.36 0" color="#fff" width="2.7"></a-text><a-box position="1.25 2.0 0" width="3.8" height="1.15" depth=".08" color="#f8fafc" opacity=".95"></a-box><a-text id="speech3d" value="" position="-.35 2.26 .08" color="#111827" width="4.4"></a-text></a-entity>
+        </a-scene>
+      </div>
+      <div class="process-strip">
+        <div class="station"><h4><span class="blue">①</span> 면 삶는 구역</h4><p>조리중 <b id="kb1">–</b></p><p>대기 <b id="stationWait0">0건</b></p><p>혼잡도 <b class="blue" id="kbn">–</b></p></div>
+        <div class="station"><h4><span class="red">②</span> 화구 조리 구역</h4><p>조리중 <b id="kb2">–</b></p><p>대기 <b id="stationWait1">0건</b></p><p>혼잡도 <b class="red" id="kbw">–</b></p></div>
+        <div class="station"><h4><span class="yellow">③</span> 튀김 구역</h4><p>조리중 <b id="kb3">–</b></p><p>대기 <b id="stationWait2">0건</b></p><p>혼잡도 <b class="yellow" id="kbf">–</b></p></div>
+        <div class="station"><h4><span class="green">④</span> 포장·픽업 구역</h4><p>조리완료·픽업대기 <b id="kb4">–</b></p></div>
+      </div>
+    </section>
+
+    <aside class="panel ai-panel">
+      <div class="ai-title">AI 운영 매니저 분석 결과</div>
+      <div class="ai-scroll">
+        <div class="decision"><small>AI 매니저 최종 판단</small><b id="policyText">–</b><p id="reasonText">–</p></div>
+        <div class="ai-kpis"><div class="kpi"><small>적용 전략 Q값</small><b id="q2">–</b></div><div class="kpi"><small>상태 학습 횟수</small><b id="conf">0회</b></div></div>
+        <div class="subbox"><h4>현재 상황 요약</h4><ul><li>시간: <span id="sumTime">–</span></li><li>주방 혼잡도: <span id="sumLoad">–</span></li><li>라이더 가용도: <span id="sumRider">–</span></li><li>완료 주문 지연율: <span id="sumDelay">–</span></li></ul></div>
+        <div class="subbox"><h4>강화학습 의사결정(Q-값)</h4><table class="qtable"><tr><th>행동 Aₜ</th><th>Q(Sₜ,Aₜ)</th></tr><tr><td>즉시 조리</td><td id="q1">–</td></tr><tr class="sel"><td>배차 후 조리</td><td id="q2table">–</td></tr><tr><td>부분 조리</td><td id="q3">–</td></tr></table></div>
+        <div class="subbox"><h4>실시간 운영 브리핑</h4><div class="reason live-briefing" id="aiDetail">–</div></div>
+        <div class="focus-grid"><div class="focus"><small>핵심 병목</small><b id="focusBottleneck">–</b></div><div class="focus"><small>우선 확인 주문</small><b id="focusTarget">–</b></div></div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="bottom">
+    <div class="panel"><h3>라이더 현황</h3><div class="panel-body"><div class="rider-grid" id="riderList"></div></div></div>
+    <div class="panel"><h3>배달 지연 상세 현황</h3><div class="panel-body"><table class="delay-table"><thead><tr><th>주문</th><th>메뉴</th><th>지연</th><th>상태</th><th>약속 시각</th></tr></thead><tbody id="delayRows"></tbody></table></div></div>
+  </section>
+
+
+    </section>
+    <section id="tab-map" class="integrated-page">
+      <iframe id="realMapFrame" class="map-iframe" title="화곡동 실제 지도 시뮬레이터" src="simulator.html"></iframe>
+    </section>
+    <section id="tab-guide" class="integrated-page guide-page">
+      <div class="guide-card">
+        <h2>동기화 방식</h2>
+        <p>이 버전은 실제 지도 시뮬레이터의 <code>simSec</code>, 라이더 수, 진행 주문, 기준매장 KPI, 지연 위험 주문을 메타버스 관제센터가 직접 읽어옵니다.</p>
+        <p><b>통합 시작</b> 버튼을 누르면 지도에서 선택한 날짜로 시작합니다. 날짜를 선택하지 않은 경우 2026-03-05로 시작하며, 메타버스가 같은 시간과 주문/라이더 상태를 따라 움직입니다.</p>
+        <p>지도 탭에서 직접 날짜를 선택하고 시작해도 메타버스 탭의 KPI, 라이더 현황, 지연 상세 현황이 같은 지도 상태로 동기화됩니다.</p>
+        <p>지도 배경은 화곡동과 주변 지역의 도로 데이터를 사용합니다. 통합 시작 후 <b>기준매장 주문 생성</b>을 누르면 같은 주문이 지도와 3D 관제 화면에 나타납니다.</p>
+        <p><a href="simulator.html">지도 시뮬레이터만 열기</a></p>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="metaverse-scene.js"></script>
+<script src="metaverse.js"></script>
+</body>
+</html>

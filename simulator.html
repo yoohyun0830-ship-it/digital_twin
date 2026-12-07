@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 배달 디지털 트윈 | 지도 시뮬레이터</title>
+  <meta name="description" content="화곡동 배달 라이더 행동 시뮬레이션 - 기준 매장 성과 측정, 멀티픽업, 경유 분석, 날짜별 결과 저장" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="vendor/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div id="app">
+    <!-- ===== 사이드바 ===== -->
+    <div id="sidebar">
+      <div id="sidebar-header">
+        <div class="brand">
+          <span class="brand-icon">🛵</span>
+          <div>
+            <h1>AI 배달 디지털 트윈</h1>
+            <p class="subtitle">화곡동 · Q-learning · 메타버스 관제</p>
+          </div>
+        </div>
+        <div id="peak-badge" class="badge badge-normal">비피크</div>
+      </div>
+
+      <!-- 📅 캘린더 (2026년 3월) -->
+      <div class="panel panel-calendar">
+        <div class="panel-title">📅 날짜 선택 (2026년 3월)</div>
+        <div id="calendar-grid"></div>
+        <div id="selected-date-label" class="selected-date-label">날짜를 선택하세요</div>
+      </div>
+
+      <!-- 시간 / 환경 -->
+      <div class="panel">
+        <div class="panel-title">⏱ 시뮬레이션 시간</div>
+        <div id="sim-time-display">11:00:00</div>
+        <div class="sim-meta-row">
+          <span>경과: <strong id="elapsed-time">0초</strong></span>
+          <span>시간대: <strong id="time-period">오전</strong></span>
+        </div>
+        <div class="sim-meta-row" style="margin-top:4px;">
+          <span>날씨: <strong id="weather-display">☀ 맑음</strong></span>
+          <span>배속: <strong id="auto-speed-display">-×</strong></span>
+        </div>
+      </div>
+
+      <!-- 컨트롤 -->
+      <div class="panel">
+        <div class="panel-title">🎮 컨트롤</div>
+        <div class="control-row">
+          <button id="toggle-btn" class="btn-primary">▶ 시작</button>
+          <button id="reset-btn" class="btn-secondary">↺ 초기화</button>
+        </div>
+        <button id="save-result-btn" class="btn-save" disabled>💾 결과 저장</button>
+        <button id="create-order-btn" class="btn-accent">+ 주문 1건 수동 생성</button>
+        <div class="speed-section">
+          <span class="speed-label">속도 배율 (최대 100×)</span>
+          <div id="speed-buttons">
+            <button class="speed-btn" data-speed="1">1×</button>
+            <button class="speed-btn" data-speed="2">2×</button>
+            <button class="speed-btn" data-speed="5">5×</button>
+            <button class="speed-btn active" data-speed="10">10×</button>
+            <button class="speed-btn" data-speed="20">20×</button>
+            <button class="speed-btn" data-speed="50">50×</button>
+            <button class="speed-btn" data-speed="100">100×</button>
+          </div>
+        </div>
+        <!-- 기준 매장 주문 비율 슬라이더 -->
+        <div class="ratio-section">
+          <span class="ratio-label">🏠 기준매장 주문 비율</span>
+          <div class="ratio-row">
+            <input type="range" id="ref-ratio-slider" min="10" max="100" value="60" step="5" />
+            <span id="ref-ratio-value" class="ratio-value">60%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 전체 KPI 대시보드 -->
+      <div class="panel">
+        <div class="panel-title">📊 전체 시스템 KPI</div>
+        <div class="kpi-grid kpi-grid-4">
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpi-completed">0</div>
+            <div class="kpi-label">완료 주문</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpi-avg-lead">-</div>
+            <div class="kpi-label">평균 소요(분)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpi-avg-wait">-</div>
+            <div class="kpi-label">평균 대기(분)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-value" id="kpi-avg-delay">-</div>
+            <div class="kpi-label">고객평균지연(분)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ★ 기준매장 성과 KPI -->
+      <div class="panel panel-ref">
+        <div class="panel-title">🏠 기준매장 KPI (화곡동 중식집)</div>
+        <div class="kpi-grid kpi-grid-5">
+          <div class="kpi-card kpi-card-ref">
+            <div class="kpi-value kpi-value-ref" id="kpi-ref-active">0</div>
+            <div class="kpi-label">진행 중</div>
+          </div>
+          <div class="kpi-card kpi-card-ref">
+            <div class="kpi-value kpi-value-ref" id="kpi-ref-avg-lead">-</div>
+            <div class="kpi-label">평균 소요(분)</div>
+          </div>
+          <div class="kpi-card kpi-card-ref">
+            <div class="kpi-value kpi-value-ref" id="kpi-ref-completed">0</div>
+            <div class="kpi-label">완료 건수</div>
+          </div>
+          <div class="kpi-card kpi-card-ref">
+            <div class="kpi-value kpi-value-ref" id="kpi-ref-avg-wait">-</div>
+            <div class="kpi-label">평균 대기(분)</div>
+          </div>
+          <div class="kpi-card kpi-card-ref">
+            <div class="kpi-value kpi-value-ref" id="kpi-ref-avg-delay">-</div>
+            <div class="kpi-label">고객평균지연(분)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 라이더 현황 -->
+      <div class="panel">
+        <div class="panel-title">🏍️ 라이더 현황 (<span id="rider-count">0</span>명)</div>
+        <div id="rider-status-list"></div>
+      </div>
+
+      <!-- 이벤트 로그 (기준매장 주문 중심) -->
+      <div class="panel">
+        <div class="panel-title">📋 이벤트 로그 <span class="log-hint">(기준매장 중심)</span></div>
+        <div class="log-filter">
+          <button class="log-filter-btn active" data-filter="all">전체</button>
+          <button class="log-filter-btn" data-filter="order">주문</button>
+          <button class="log-filter-btn" data-filter="rider">라이더</button>
+          <button class="log-filter-btn" data-filter="system">시스템</button>
+        </div>
+        <div id="log-box"></div>
+      </div>
+    </div>
+
+    <!-- ===== 지도 ===== -->
+    <div id="map-wrapper">
+      <div id="map-area">
+        <div id="map"></div>
+        <p id="mapStatus" class="map-status" role="status">지도를 준비하는 중입니다.</p>
+        <div id="map-legend">
+          <div class="legend-title">범례</div>
+          <div class="legend-item"><span class="legend-icon">🏠</span> 기준 매장 (중식집)</div>
+          <div class="legend-item"><span class="legend-tri"></span> 기타 음식점</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span> 라이더 (idle)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span> 고객 (기준매장)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#9094b8"></span> 고객 (타매장)</div>
+          <div class="legend-item"><span class="legend-line" style="background:#f59e0b"></span> 픽업 경로</div>
+          <div class="legend-item"><span class="legend-line legend-line-dash" style="background:#a78bfa"></span> 경유 경로</div>
+          <div class="legend-item"><span class="legend-line" style="background:#34d399"></span> 배달 경로</div>
+          <div class="legend-item"><span class="legend-dot" style="background:#ff6b35;opacity:0.7"></span> 🚧 속도제한구간</div>
+        </div>
+        <!-- 날씨 오버레이 -->
+        <div id="weather-overlay" class="weather-overlay hidden"></div>
+        <!-- 속도 정보 HUD -->
+        <div id="speed-hud" class="speed-hud">
+          <span id="speed-hud-label">최대 80 km/h</span>
+        </div>
+      </div>
+
+
+
+      <!-- ===== 통합 운영 탭 인터페이스 ===== -->
+      <div id="ops-tabs-shell">
+        <div id="ops-tab-buttons">
+          <button class="ops-tab-btn active" data-tab="metaverse">🌐 메타버스</button>
+          <button class="ops-tab-btn" data-tab="kitchen">🍳 주방 공정</button>
+          <button class="ops-tab-btn" data-tab="rl">🧠 강화학습/Q-table</button>
+          <button class="ops-tab-btn" data-tab="analysis">📈 성과 분석</button>
+          <button class="ops-tab-btn" data-tab="riders">🏍️ 라이더 현황</button>
+          <button class="ops-tab-btn" data-tab="ai">🤖 AI 운영 매니저</button>
+          <button class="ops-tab-btn" data-tab="logs">📋 이벤트 로그</button>
+        </div>
+        <div id="ops-tab-content">
+          <section id="tab-metaverse" class="ops-tab-panel active">
+            <div class="meta-grid">
+              <div class="meta-stage meta-kitchen-3d">
+                <div class="meta-title">가상 중식집 주방</div>
+                <div class="meta-sub">AI 조리전략이 주방 공정에 반영되는 공간</div>
+                <div class="meta-station meta-noodle"><b>면 공정</b><span id="meta-noodle-state">대기</span></div>
+                <div class="meta-station meta-wok"><b>화구 공정</b><span id="meta-wok-state">대기</span></div>
+                <div class="meta-station meta-fry"><b>튀김 공정</b><span id="meta-fry-state">대기</span></div>
+                <div class="meta-station meta-pack"><b>포장대</b><span id="meta-pack-state">대기</span></div>
+                <div id="meta-order-orb" class="meta-order-orb">#--</div>
+                <div id="meta-risk-beam" class="meta-risk-beam"></div>
+              </div>
+              <div class="meta-stage meta-city-3d">
+                <div class="meta-title">가상 화곡동 배달 구역</div>
+                <div class="meta-sub">라이더·고객·식당을 관제센터 형태로 표현</div>
+                <div class="meta-road r1"></div><div class="meta-road r2"></div><div class="meta-road r3"></div><div class="meta-road r4"></div>
+                <div class="meta-store">식</div>
+                <div class="meta-customer c1">고</div><div class="meta-customer c2">고</div><div class="meta-customer c3">고</div>
+                <div id="meta-rider-a" class="meta-rider">R1</div>
+                <div id="meta-rider-b" class="meta-rider secondary">R2</div>
+                <div id="meta-route-line" class="meta-route-line"></div>
+              </div>
+            </div>
+            <div class="meta-bottom">
+              <div class="meta-card"><span>현재 주문</span><b id="meta-active-orders">0건</b></div>
+              <div class="meta-card"><span>기준매장 진행</span><b id="meta-ref-orders">0건</b></div>
+              <div class="meta-card"><span>가용 라이더</span><b id="meta-rider-count">0명</b></div>
+              <div class="meta-card"><span>AI 전략</span><b id="meta-current-strategy">-</b></div>
+              <div class="meta-card"><span>위험 상태</span><b id="meta-risk-text">대기</b></div>
+            </div>
+          </section>
+
+          <section id="tab-kitchen" class="ops-tab-panel">
+            <div id="kitchen-tab-mount"></div>
+          </section>
+
+          <section id="tab-rl" class="ops-tab-panel">
+
+            <div class="rl-report-note">
+              <b>보고서 기준 강화학습 설정</b>
+              <span>상태공간: Rt(1~6) × Ct(1~5) × Ot(1~4) × Pt(1~3) = 360개</span>
+              <span>행동: ① 즉시조리 ② 배차후조리 ③ 부분조리 후 대기</span>
+              <span>보상 rₜ = −(3Fₜ + 2Wₜ + 5Dₜ), 학습률 0.1, 초기 탐험률 0.25. 주문별 완료 보상으로 Q값을 갱신합니다.</span>
+            </div>
+
+            <div class="rl-top">
+              <div class="rl-card"><span>현재 상태 S=(Rt,Ct,Ot,Pt)</span><b id="rl-current-state">-</b></div>
+              <div class="rl-card"><span>선택 행동</span><b id="rl-current-action">-</b></div>
+              <div class="rl-card"><span>최근 보상 r=-(3Ft+2Wt+5Dt)</span><b id="rl-last-reward">-</b></div>
+              <div class="rl-card"><span>점수형 보상</span><b id="rl-score-reward">-</b></div>
+              <div class="rl-card"><span>학습 업데이트</span><b id="rl-update-count">0회</b></div>
+              <div class="rl-card"><span>최근 평가</span><b id="rl-eval-summary">-</b></div>
+            </div>
+            <div class="rl-controls">
+              <button class="rl-btn primary" onclick="rlRunUnifiedBatch(5000)">가상 주문 5,000건 학습+평가</button>
+              <button class="rl-btn" onclick="rlRunUnifiedBatch(500)">가상 주문 500건 학습+평가</button>
+              <button class="rl-btn" onclick="rlRunUnifiedBatch(100)">100회 빠른 비교</button>
+              <button class="rl-btn" onclick="rlResetTable()">Q-table 초기화</button>
+              <button class="rl-btn" onclick="rlRenderAll()">새로고침</button>
+            </div>
+            <div class="qvalue-row">
+              <div class="qvalue-card q0"><span>Q(즉시조리)</span><b id="rl-q0">0.00</b></div>
+              <div class="qvalue-card q1"><span>Q(배차후조리)</span><b id="rl-q1">0.00</b></div>
+              <div class="qvalue-card q2"><span>Q(부분조리)</span><b id="rl-q2">0.00</b></div>
+            </div>
+            <div class="rl-split">
+              <div class="rl-box">
+                <h3>Q-table</h3>
+                <div class="rl-table-wrap"><table><thead><tr><th>상태</th><th>즉시조리</th><th>배차후조리</th><th>부분조리</th><th>최선</th><th>방문</th></tr></thead><tbody id="rl-qtable-body"></tbody></table></div>
+              </div>
+              <div class="rl-box">
+                <h3>학습 그래프</h3>
+                <canvas id="rl-reward-chart" height="210"></canvas>
+                <div class="rl-help">그래프는 공통 리워드 Reward=-(3Ft+2Wt+5Dt)를 사용합니다. 0에 가까울수록 좋으며, 실제 지도 주문 완료 결과도 같은 Q-table에 반영됩니다.</div>
+              </div>
+            </div>
+            <div class="rl-eval-box">
+              <h3>동일 시나리오 기준 기존방식 vs Q-learning 평가</h3>
+              <div class="rl-eval-grid">
+                <div><span>즉시조리 평균 보상</span><b id="rl-rule-reward">-</b></div>
+                <div><span>적용 정책 평균 보상</span><b id="rl-policy-reward">-</b></div>
+                <div><span>음식 방치 개선</span><b id="rl-food-improve">-</b></div>
+                <div><span>라이더 대기 개선</span><b id="rl-rider-improve">-</b></div>
+                <div><span>고객 지연 개선</span><b id="rl-delay-improve">-</b></div>
+                <div><span>즉시조리 대비 비용 개선</span><b id="rl-cost-improve">-</b></div>
+                <div><span>운영 규칙 대비 비용 개선</span><b id="rl-fallback-improve">-</b></div>
+                <div><span>행동별 표본을 확보한 평가 주문</span><b id="rl-coverage">-</b></div>
+              </div>
+              <div class="rl-help">학습과 별도로 고정된 가상 주문 1,000건에서 즉시조리, 운영 규칙, 적용 정책을 비교합니다. 적용 정책은 같은 상태에서 세 행동을 각각 3회 이상 학습하고 Q-table의 선택이 예상 비용을 높이지 않을 때 그 선택을 사용합니다. 지도 배달 실적은 성과 분석 탭에서 확인할 수 있습니다.</div>
+            </div>
+            </div>
+          </section>
+
+          <section id="tab-analysis" class="ops-tab-panel">
+            <div class="analysis-grid">
+              <div class="analysis-card"><span>기준매장 완료</span><b id="ana-ref-completed">0건</b></div>
+              <div class="analysis-card"><span>평균 음식 방치</span><b id="ana-food-wait">-</b></div>
+              <div class="analysis-card"><span>평균 라이더 대기</span><b id="ana-rider-wait">-</b></div>
+              <div class="analysis-card"><span>평균 보상</span><b id="ana-reward">-</b></div>
+            </div>
+            <div class="analysis-table-wrap"><table><thead><tr><th>전략</th><th>건수</th><th>음식 방치</th><th>라이더 대기</th><th>고객 지연</th><th>평균 보상</th><th>해석</th></tr></thead><tbody id="strategy-analysis-body"></tbody></table></div>
+          </section>
+
+          <section id="tab-riders" class="ops-tab-panel">
+            <div id="rider-tab-mount"></div>
+          </section>
+
+          <section id="tab-ai" class="ops-tab-panel">
+            <div class="ai-manager-grid">
+              <div class="ai-avatar">AI</div>
+              <div class="ai-report">
+                <h3>AI 운영 매니저 리포트</h3>
+                <p id="ai-manager-report">시뮬레이션을 시작하면 현재 주문, 라이더, 주방 병목, 강화학습 정책을 기반으로 운영 설명이 표시됩니다.</p>
+              </div>
+            </div>
+            <div class="ai-recommendations" id="ai-recommendations"></div>
+          </section>
+
+          <section id="tab-logs" class="ops-tab-panel">
+            <div id="log-tab-mount"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ===== 주방 공정 대시보드 ===== -->
+      <div id="kitchen-dashboard">
+        <div id="kd-header">
+          <span class="kd-title">🍳 주방 공정 모니터</span>
+          <button id="kd-toggle" class="kd-toggle-btn" onclick="toggleKitchenDashboard()">▲</button>
+        </div>
+        <div id="kd-body">
+          <!-- 상단: 상태 요약 -->
+          <div id="kd-summary">
+            <div class="kd-stat"><div class="kd-stat-label">혼잡도</div><div class="kd-stat-value" id="kd-congestion"><span class="kd-dot kd-dot-normal"></span> 여유</div></div>
+            <div class="kd-stat"><div class="kd-stat-label">진행 중</div><div class="kd-stat-value" id="kd-active">0건</div></div>
+            <div class="kd-stat"><div class="kd-stat-label">지연 위험</div><div class="kd-stat-value kd-val-danger" id="kd-risk">0건</div></div>
+            <div class="kd-stat"><div class="kd-stat-label">병목 공정</div><div class="kd-stat-value" id="kd-bottleneck">-</div></div>
+          </div>
+          <!-- 중단: 3개 공정 라인 -->
+          <div id="kd-lines">
+            <div class="kd-line" data-line="noodle">
+              <div class="kd-line-header"><span class="kd-line-icon">🍜</span><span class="kd-line-name">면 공정</span><span class="kd-line-count" id="kd-noodle-wait">대기 0건</span></div>
+              <div class="kd-gauge-track"><div class="kd-gauge-fill" id="kd-noodle-gauge"></div><span class="kd-gauge-pct" id="kd-noodle-pct">0%</span></div>
+              <div class="kd-cards" id="kd-noodle-cards"></div>
+            </div>
+            <div class="kd-line" data-line="fry">
+              <div class="kd-line-header"><span class="kd-line-icon">🍗</span><span class="kd-line-name">튀김 공정</span><span class="kd-line-count" id="kd-fry-wait">대기 0건</span></div>
+              <div class="kd-gauge-track"><div class="kd-gauge-fill" id="kd-fry-gauge"></div><span class="kd-gauge-pct" id="kd-fry-pct">0%</span></div>
+              <div class="kd-cards" id="kd-fry-cards"></div>
+            </div>
+            <div class="kd-line" data-line="wok">
+              <div class="kd-line-header"><span class="kd-line-icon">🔥</span><span class="kd-line-name">화구 공정</span><span class="kd-line-count" id="kd-wok-wait">대기 0건</span></div>
+              <div class="kd-gauge-track"><div class="kd-gauge-fill" id="kd-wok-gauge"></div><span class="kd-gauge-pct" id="kd-wok-pct">0%</span></div>
+              <div class="kd-cards" id="kd-wok-cards"></div>
+            </div>
+          </div>
+          <!-- 하단: 의사결정별 성과 -->
+          <div id="kd-strategy">
+            <div class="kd-strat-title">📊 의사결정별 성과</div>
+            <div class="kd-strat-grid">
+              <div class="kd-strat-col">
+                <div class="kd-strat-head">배차 전 조리<br><small>즉시조리</small></div>
+                <div class="kd-strat-row"><span>라이더 대기</span><span id="kd-s1-rider">-</span></div>
+                <div class="kd-strat-row"><span>음식 방치</span><span id="kd-s1-food">-</span></div>
+                <div class="kd-strat-row"><span>품질초과율</span><span id="kd-s1-quality">-</span></div>
+                <div class="kd-strat-row"><span>지연율</span><span id="kd-s1-delay">-</span></div>
+              </div>
+              <div class="kd-strat-col">
+                <div class="kd-strat-head">부분조리 후 마무리<br><small>부분조리</small></div>
+                <div class="kd-strat-row"><span>라이더 대기</span><span id="kd-s2-rider">-</span></div>
+                <div class="kd-strat-row"><span>음식 방치</span><span id="kd-s2-food">-</span></div>
+                <div class="kd-strat-row"><span>품질초과율</span><span id="kd-s2-quality">-</span></div>
+                <div class="kd-strat-row"><span>지연율</span><span id="kd-s2-delay">-</span></div>
+              </div>
+              <div class="kd-strat-col">
+                <div class="kd-strat-head">배차 후 조리<br><small>배차후조리</small></div>
+                <div class="kd-strat-row"><span>라이더 대기</span><span id="kd-s3-rider">-</span></div>
+                <div class="kd-strat-row"><span>음식 방치</span><span id="kd-s3-food">-</span></div>
+                <div class="kd-strat-row"><span>품질초과율</span><span id="kd-s3-quality">-</span></div>
+                <div class="kd-strat-row"><span>지연율</span><span id="kd-s3-delay">-</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 결과 저장/조회 모달 ===== -->
+  <div id="result-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>📊 날짜별 시뮬레이션 결과</h2>
+        <button id="modal-close" class="modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="result-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 저장 완료 토스트 -->
+  <div id="save-toast" class="save-toast hidden">✅ 결과가 저장되었습니다!</div>
+
+  <script src="vendor/leaflet.js" onerror="document.getElementById('mapStatus').textContent='지도 실행 파일을 찾을 수 없습니다. vendor 폴더를 확인하세요.'"></script>
+  <script src="vendor/hwagok-roads.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
